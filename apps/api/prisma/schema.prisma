@@ -1,0 +1,231 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  BUYER
+  SELLER
+  ADMIN
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+enum VerificationStatus {
+  PENDING
+  VERIFIED
+  REJECTED
+}
+
+enum ListingType {
+  SALE
+  RENT
+}
+
+enum PropertyCategory {
+  APARTMENT
+  HOUSE
+  VILLA
+  LAND
+  COMMERCIAL
+}
+
+enum PropertyStatus {
+  DRAFT
+  PENDING_REVIEW
+  PUBLISHED
+  UNDER_OFFER
+  SOLD
+  RENTED
+  REJECTED
+  ARCHIVED
+}
+
+enum InquiryStatus {
+  OPEN
+  SCHEDULED
+  CLOSED
+}
+
+enum OfferStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+  COUNTERED
+  WITHDRAWN
+}
+
+model User {
+  id           String     @id @default(cuid())
+  email        String     @unique
+  passwordHash String
+  fullName     String
+  phone        String?
+  role         UserRole   @default(BUYER)
+  status       UserStatus @default(ACTIVE)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  sellerProfile      SellerProfile?
+  properties         Property[]     @relation("SellerProperties")
+  reviewedProperties Property[]     @relation("ReviewedProperties")
+  favorites          Favorite[]
+  inquiries          Inquiry[]      @relation("BuyerInquiries")
+  offers             Offer[]        @relation("BuyerOffers")
+  auditLogs          AuditLog[]
+
+  @@index([role, status])
+}
+
+model SellerProfile {
+  id                 String             @id @default(cuid())
+  userId             String             @unique
+  agencyName         String?
+  licenseNumber      String?
+  bio                String?
+  verificationStatus VerificationStatus @default(PENDING)
+  verifiedAt         DateTime?
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Property {
+  id              String           @id @default(cuid())
+  slug            String           @unique
+  title           String
+  description     String
+  listingType     ListingType
+  category        PropertyCategory
+  status          PropertyStatus   @default(DRAFT)
+  price           Decimal          @db.Decimal(14, 2)
+  currency        String           @default("ETB")
+  bedrooms        Int?
+  bathrooms       Int?
+  areaSqm         Float?
+  yearBuilt       Int?
+  addressLine     String
+  city            String
+  region          String?
+  country         String
+  latitude        Float?
+  longitude       Float?
+  rejectionReason String?
+  publishedAt     DateTime?
+  sellerId        String
+  reviewedById    String?
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  seller     User              @relation("SellerProperties", fields: [sellerId], references: [id], onDelete: Cascade)
+  reviewedBy User?             @relation("ReviewedProperties", fields: [reviewedById], references: [id], onDelete: SetNull)
+  images     PropertyImage[]
+  amenities  PropertyAmenity[]
+  favorites  Favorite[]
+  inquiries  Inquiry[]
+  offers     Offer[]
+
+  @@index([status, listingType, city])
+  @@index([price])
+  @@index([sellerId])
+}
+
+model PropertyImage {
+  id         String   @id @default(cuid())
+  propertyId String
+  url        String
+  sortOrder  Int      @default(0)
+  isCover    Boolean  @default(false)
+  createdAt  DateTime @default(now())
+
+  property Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+
+  @@index([propertyId, sortOrder])
+}
+
+model Amenity {
+  id         String            @id @default(cuid())
+  name       String            @unique
+  properties PropertyAmenity[]
+}
+
+model PropertyAmenity {
+  propertyId String
+  amenityId  String
+
+  property Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  amenity  Amenity  @relation(fields: [amenityId], references: [id], onDelete: Cascade)
+
+  @@id([propertyId, amenityId])
+}
+
+model Favorite {
+  userId     String
+  propertyId String
+  createdAt  DateTime @default(now())
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  property Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+
+  @@id([userId, propertyId])
+}
+
+model Inquiry {
+  id          String        @id @default(cuid())
+  propertyId  String
+  buyerId     String
+  message     String
+  preferredAt DateTime?
+  status      InquiryStatus @default(OPEN)
+  sellerReply String?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  property Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  buyer    User     @relation("BuyerInquiries", fields: [buyerId], references: [id], onDelete: Cascade)
+
+  @@index([propertyId, status])
+  @@index([buyerId])
+}
+
+model Offer {
+  id         String      @id @default(cuid())
+  propertyId String
+  buyerId    String
+  amount     Decimal     @db.Decimal(14, 2)
+  currency   String      @default("ETB")
+  note       String?
+  status     OfferStatus @default(PENDING)
+  expiresAt  DateTime?
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+
+  property Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  buyer    User     @relation("BuyerOffers", fields: [buyerId], references: [id], onDelete: Cascade)
+
+  @@index([propertyId, status])
+  @@index([buyerId])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  action     String
+  entityType String
+  entityId   String
+  metadata   Json?
+  createdAt  DateTime @default(now())
+
+  actor User? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([entityType, entityId])
+  @@index([createdAt])
+}
