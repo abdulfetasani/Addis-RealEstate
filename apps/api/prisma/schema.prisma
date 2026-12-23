@@ -80,6 +80,7 @@ model User {
   inquiries          Inquiry[]      @relation("BuyerInquiries")
   offers             Offer[]        @relation("BuyerOffers")
   auditLogs          AuditLog[]
+  refreshTokens      RefreshToken[]
 
   @@index([role, status])
 }
@@ -228,4 +229,18 @@ model AuditLog {
 
   @@index([entityType, entityId])
   @@index([createdAt])
+}
+
+model RefreshToken {
+  id        String    @id @default(cuid())
+  userId    String
+  tokenHash String
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, revokedAt])
+  @@index([tokenHash])
 }
