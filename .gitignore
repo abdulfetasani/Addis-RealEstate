@@ -1,0 +1,39 @@
+# Dependencies (re-installed with `pnpm install`, never committed)
+node_modules/
+.pnpm-store/
+
+# Environment variables & secrets (NEVER commit real passwords or API keys!)
+.env
+.env.*
+!.env.example
+
+# Local uploaded property photos (stored on disk during dev instead of MinIO/S3)
+apps/api/uploads/
+
+# Build outputs
+dist/
+build/
+.next/
+out/
+coverage/
+*.tsbuildinfo
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+pnpm-debug.log*
+
+# Editor & OS files
+.vscode/
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Misc / temporary files
+tmp/
+temp/
+*.swp
+*.swo
